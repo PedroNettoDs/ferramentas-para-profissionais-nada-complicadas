@@ -18,6 +18,7 @@ download/                   Download de vídeos pelo título (yt-dlp)
 transcricao/                Transcrição local de áudio e vídeo (faster-whisper)
 youtube/                    Pipeline de pós-produção com IA local: cortes, descrição e thumbnail
 receptor_saude_kdeconnect/  Recebe e organiza dados de saúde do celular via KDE Connect
+windows/                    Instala o Windows numa partição real por uma VM do virt-manager
 ```
 
 ## Ferramentas
@@ -131,6 +132,31 @@ python3 receptor_saude_kdeconnect/receptor.py
 ```
 
 Requer: KDE Connect pareado com o celular.
+
+### `windows/instalar_windows_vm.py` — instalar o Windows numa partição real
+
+Instala o Windows 10/11 numa partição de outro disco do PC sem pendrive e sem
+sair do Linux: o instalador roda numa VM do virt-manager (UEFI, Secure Boot e
+TPM 2.0 emulados) que grava direto no disco real, e a instalação termina no PC
+de verdade.
+
+- Confere as dependências e, se faltar algo, mostra como instalar na sua distro.
+- Pergunta e confirma a ISO (com conferência opcional do SHA-256 da Microsoft)
+  e a partição de destino; o disco onde o Linux está rodando fica bloqueado.
+- Formata a partição em NTFS (opcional), desmonta o disco e abre a VM pronta no
+  virt-manager.
+
+Passo a passo completo, do download da ISO ao debloat do Windows:
+[`windows/README.md`](windows/README.md).
+
+```bash
+python3 windows/instalar_windows_vm.py              # modo guiado
+python3 windows/instalar_windows_vm.py --verificar  # só confere e lista os discos
+python3 windows/instalar_windows_vm.py --remover    # apaga a VM depois da instalação
+```
+
+Requer: virt-manager, virt-install, libvirt, QEMU/KVM, OVMF, swtpm e acl
+(`ntfs-3g` para formatar).
 
 ## Como os scripts lidam com dependências
 
