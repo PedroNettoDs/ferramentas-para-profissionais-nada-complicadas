@@ -15,7 +15,7 @@ e o que cada ferramenta pede explicitamente.
 ```
 convert/                    Vídeo → GIF, com interface gráfica e por linha de comando
 download/                   Download de vídeos pelo título (yt-dlp)
-transcricao/                Transcrição local de áudio e vídeo (faster-whisper)
+transcricao/                Transcrição local de áudio e vídeo (faster-whisper, Whisper)
 youtube/                    Pipeline de pós-produção com IA local: cortes, descrição e thumbnail
 receptor_saude_kdeconnect/  Recebe e organiza dados de saúde do celular via KDE Connect
 windows/                    Instala o Windows numa partição real por uma VM do virt-manager
@@ -89,6 +89,22 @@ python3 transcricao/transcrever.py ARQUIVO -o legendas.srt --formato srt
 ```
 
 Requer: `ffmpeg`.
+
+### `transcricao/transcrever_videos.py` — transcrição de vários vídeos
+
+Transcreve uma pasta inteira ou vários vídeos de uma vez com o Whisper já
+instalado na máquina (`openai-whisper`, na GPU quando houver). Lista o que
+encontrou, pergunta "Deseja prosseguir?" e grava um `.txt` com o mesmo nome ao
+lado de cada vídeo. Quem já tem o `.txt` é pulado, então rodar de novo continua
+de onde parou. De uma pasta entram só os vídeos que estão direto nela.
+
+```bash
+python3 transcricao/transcrever_videos.py PASTA
+python3 transcricao/transcrever_videos.py video1.mp4 video2.mkv OUTRA_PASTA
+python3 transcricao/transcrever_videos.py PASTA -m base -l pt
+```
+
+Não cria `.env`. Requer: `openai-whisper` (`pip install openai-whisper`) e `ffmpeg`.
 
 ### `youtube/` — pipeline de pós-produção com IA local
 

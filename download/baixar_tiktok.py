@@ -80,6 +80,12 @@ def main():
         url = args.alvo if "://" in args.alvo else f"https://{args.alvo}"
         pasta = Path(args.output or ".")
     pasta.mkdir(parents=True, exist_ok=True)
+    registro = pasta / ".baixados.txt"
+    if perfil and registro.exists():
+        with registro.open(encoding="utf-8") as fh:
+            n = sum(1 for _ in fh)
+        print(f"{n} vídeos já baixados (em {registro}) serão pulados; só os que faltam serão baixados.",
+              file=sys.stderr)
 
     opts = {
         # Data de publicação + título cortado em 100 bytes (legendas do TikTok são longas) + id (títulos se repetem)
@@ -87,7 +93,7 @@ def main():
         "writedescription": True,   # descrição completa num .description (texto puro) ao lado do vídeo
         "windowsfilenames": True,   # remove caracteres inválidos (/ : * ? etc.)
         # Só no perfil: pula o que já foi baixado (no vídeo único criaria .baixados.txt na pasta atual)
-        **({"download_archive": str(pasta / ".baixados.txt")} if perfil else {}),
+        **({"download_archive": str(registro)} if perfil else {}),
         "ignoreerrors": True,       # um vídeo com erro não interrompe o resto do perfil
         "lazy_playlist": True,      # baixa conforme lista, em vez de paginar o perfil inteiro antes
         "sleep_interval_requests": 1,  # sem pausa o TikTok responde 429 no meio da listagem e corta o perfil
@@ -104,7 +110,7 @@ def main():
     else:
         if code and perfil:
             print("\nHouve erros (veja acima): o perfil pode estar incompleto. "
-                  "Rode de novo para baixar o que faltou.", file=sys.stderr)
+                  "Rode de novo para baixar só o que faltou.", file=sys.stderr)
     sys.exit(code)
 
 

@@ -5,6 +5,11 @@ __pycache__/
 # mídia local de teste e dados recebidos (não versionar)
 videos/
 receptor_saude_kdeconnect/dados_recebidos/
+download/*.mp4
+xstinamendez/
+
+# build do Rust (o cargo gera de novo)
+convert/conversor-rs/target/
 
 # scripts de terceiros baixados (não são código deste repositório)
 terceiros/
