@@ -22,7 +22,24 @@ import venv
 from pathlib import Path
 
 ENV_DIR = Path(__file__).resolve().parent / ".env"
-DEPENDENCIAS = ["yt-dlp", "curl_cffi<0.17,>=0.10"]  # yt-dlp só suporta curl_cffi 0.5.10 ou 0.10.x-0.16.x
+DEPENDENCIAS = ["yt-dlp", "curl_cffi<0.17,>=0.10", "yt-dlp-ejs"]  # yt-dlp só suporta curl_cffi 0.5.10 ou 0.10.x-0.16.x
+# yt-dlp-ejs resolve o "n challenge" do YouTube, mas precisa de um runtime JS no sistema (deno/node)
+
+# binário -> pacote apt (verificado com shutil.which; instalado via sudo apt se faltar)
+DEPENDENCIAS_SISTEMA = {
+    "ffmpeg": "ffmpeg",
+    "node": "nodejs",
+    "tor": "tor",
+}
+
+
+def verificar_dependencias_sistema():
+    """Checa binários do sistema e instala via apt (com sudo) os que faltarem."""
+    faltando = [pkg for bin_, pkg in DEPENDENCIAS_SISTEMA.items() if not shutil.which(bin_)]
+    if not faltando:
+        return
+    print(f"Instalando dependências do sistema: {', '.join(faltando)}", file=sys.stderr)
+    subprocess.run(["sudo", "apt", "install", "-y", *faltando], check=True)
 
 
 def executar_em_env_temporario():
@@ -31,6 +48,7 @@ def executar_em_env_temporario():
         return
     code = 1
     try:
+        verificar_dependencias_sistema()
         shutil.rmtree(ENV_DIR, ignore_errors=True)
         print("Criando .env temporário...", file=sys.stderr)
         venv.create(ENV_DIR, with_pip=True)
@@ -43,7 +61,7 @@ def executar_em_env_temporario():
     except KeyboardInterrupt:
         code = 130
     except (subprocess.CalledProcessError, OSError) as e:
-        print(f"Falha ao preparar o .env: {e}", file=sys.stderr)
+        print(f"Falha ao preparar dependências/.env: {e}", file=sys.stderr)
     finally:
         shutil.rmtree(ENV_DIR, ignore_errors=True)
     sys.exit(code)
@@ -91,10 +109,6 @@ def _porta_em_uso(porta):
 def rede_tor():
     """Usa um Tor já ativo na porta 9050 (ex.: serviço do sistema) ou sobe um processo
     próprio, espera o bootstrap e encerra ao sair."""
-    if not shutil.which("tor"):
-        print("tor não está instalado. Rode: sudo apt install -y tor", file=sys.stderr)
-        sys.exit(1)
-
     if _porta_em_uso(TOR_SOCKS_PORT):
         print(f"Tor já ativo na porta {TOR_SOCKS_PORT}, reaproveitando.", file=sys.stderr)
         yield f"socks5://127.0.0.1:{TOR_SOCKS_PORT}"
@@ -144,6 +158,11 @@ def main():
     if args.file:
         with open(args.file, encoding="utf-8") as fh:
             urls += [l.strip() for l in fh if l.strip() and not l.startswith("#")]
+
+    # Pasta existente passada sem -o (ex.: "baixar_vid.py URL ~/Downloads") vira destino, não URL
+    if len(urls) >= 2 and args.output == "." and os.path.isdir(urls[-1]):
+        args.output = urls.pop()
+
     if not urls:
         p.error("informe ao menos uma URL")
 
@@ -159,6 +178,7 @@ def main():
             **({"cookiesfrombrowser": (navegador,)} if navegador else {}),
             **({"proxy": proxy} if proxy else {}),
             "format": fmt,
+            "js_runtimes": {"node": {}},  # yt-dlp só habilita deno por padrão; node é quem o script instala
             # Título como nome do arquivo; restrictfilenames=False mantém acentos/espaços
             "outtmpl": f"{args.output}/%(title)s.%(ext)s",
             "restrictfilenames": False,
