@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Analisar
+Comment=Análise
+Exec=/home/netto/ferramentas-para-profissionais-nada-complicadas/interfaces/target/release/analisar
+Icon=system-run
+StartupNotify=true
+Terminal=false
+Type=Application

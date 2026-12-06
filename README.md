@@ -180,6 +180,94 @@ baixa tudo outra vez e sobrescreve.
 
 Só biblioteca padrão.
 
+### `analise/procurar_escondido.py` — conteúdo escondido num site salvo
+
+Lê a pasta que o `baixar_site.py` cria (ou qualquer pasta com HTML, scripts e
+imagens) e lista o que não aparece para quem só olha a página: comentários do
+HTML, texto em elementos escondidos, campos ocultos, `alt` e `title`, trechos
+codificados (base64, hexadecimal, binário, `%XX`, `\xXX`) que viram texto,
+caracteres invisíveis, o que os scripts da página mandam para o console ou
+decodificam, links para fora, endereços do próprio site citados e não salvos,
+arquivos cujo conteúdo não bate com a extensão e dados ou texto guardados
+dentro de imagens. Mostra também o texto visível de cada página, para comparar.
+
+```bash
+python3 analise/procurar_escondido.py PASTA
+```
+
+Não executa nada e não acessa a internet. Grava o relatório em
+`PASTA/escondidos.md`; o mesmo achado em vários arquivos vira uma linha só.
+"Nada encontrado" quer dizer só que estas buscas não acharam: esteganografia
+nos pixels, por exemplo, não é vista. Dos metadados de foto (EXIF, XMP) diz
+apenas se existem, sem ler.
+
+Só biblioteca padrão.
+
+### `analise/analisar_imagem.py` — transcrição e descrição de uma imagem
+
+Transcreve o texto de uma imagem e descreve o que ela mostra, sem enviar nada
+para a internet. O modelo de visão (`gemma4:12b`, no Ollama) olha a imagem e
+decide o caminho: documento ou print de tela vai para o tesseract (OCR), que
+copia letra por letra; foto vai para o próprio modelo de visão, que transcreve
+o que estiver escrito (cartaz, placa, roupa) e descreve a cena e as pessoas. No
+fim o modelo confere a extração contra a imagem e diz se o caminho escolhido
+foi o certo e se o texto está fiel.
+
+```bash
+python3 analise/analisar_imagem.py IMAGEM
+python3 analise/analisar_imagem.py IMAGEM --contexto "o que diz o cartaz?"
+python3 analise/analisar_imagem.py IMAGEM --json resultado.json
+```
+
+No terminal, abre a imagem no visualizador, mostra a transcrição e a descrição
+e pergunta "O contexto extraído está correto?". A resposta (e, se não, onde
+está o erro) fica em `analise/exemplos_imagem/exemplos.jsonl`, junto com o
+veredito do modelo: são os exemplos conferidos por gente, para treinar depois
+quem escolhe o caminho. Chamado por outro programa, não pergunta e não grava.
+
+O modelo de visão pode errar ou inventar texto, mais ainda em letra miúda. Ele
+descreve a pessoa, não diz quem ela é. Aceita JPEG, PNG e WebP.
+
+Só biblioteca padrão. Requer: Ollama rodando local com o `gemma4:12b`
+(`ollama pull gemma4:12b`) e o tesseract com português
+(`sudo apt install tesseract-ocr tesseract-ocr-por`). Sem o português, o
+documento também vai para o modelo de visão. Com o `ffmpeg` instalado, o print
+de tela é ampliado 2x antes do OCR, que assim lê melhor a letra miúda.
+
+### `analise/ler_arquivo.py` — o texto de qualquer arquivo
+
+Lê qualquer arquivo e mostra o texto dele, sem enviar nada para a internet. O
+tipo sai do conteúdo (assinatura do arquivo, nomes dentro do zip, comando
+`file`), não da extensão. Para cada tipo há uma ordem de ferramentas: a de
+Rust primeiro (`pdf-oxide` para PDF, `anytomd` para DOCX, PPTX, XLSX, XLS e
+HTML), depois a reserva (`pdftotext`, leitura do zip no próprio script,
+`libreoffice`). Ferramenta que falta, falha ou volta sem texto passa a vez
+para a próxima.
+
+```bash
+python3 analise/ler_arquivo.py ARQUIVO
+python3 analise/ler_arquivo.py ARQUIVO --inicio 6001
+python3 analise/ler_arquivo.py ARQUIVO --json resultado.json
+python3 analise/ler_arquivo.py --ferramentas
+```
+
+Lê texto e código, PDF, DOCX, PPTX, XLSX, XLS, DOC, PPT, RTF, ODT, ODS, ODP,
+EPUB e HTML. Imagem vai para o `analisar_imagem.py`; a que não é JPEG, PNG ou
+WebP vira PNG antes, com o `ffmpeg`. De áudio e vídeo sai só a ficha (duração
+e faixas) e de compactado, a lista do que há dentro. Para o que sobrar, sai o
+que o comando `file` diz e os trechos legíveis.
+
+O texto sai em páginas de 6000 caracteres (`--tamanho`); o fim de cada página
+diz o `--inicio` da seguinte. O `--json` grava o resultado num arquivo, para
+outro programa ler: `arquivo`, `tipo`, `bytes`, `tamanho`, `ferramenta`,
+`linguagem`, `total`, `inicio`, `fim`, `texto`, `aviso` e `tentativas`. O
+Alfred lê esse JSON (`services/_shared/lib_arquivo.py`): mudou um campo aqui,
+mude lá.
+
+Só biblioteca padrão. Nenhuma ferramenta é obrigatória: `--ferramentas` mostra
+a ordem de cada tipo, o que está instalado e como instalar o que falta. O que
+ainda não é Rust e o que fica para depois está em `analise/plans.md`.
+
 ### `transcricao/transcrever.py` — transcrição local
 
 Transcreve áudio ou vídeo com faster-whisper sem enviar nada para a internet.

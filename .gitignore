@@ -5,6 +5,7 @@ __pycache__/
 # mídia local de teste e dados recebidos (não versionar)
 videos/
 receptor_saude_kdeconnect/dados_recebidos/
+analise/exemplos_imagem/
 download/*.mp4
 xstinamendez/
 download/.trabalho/
