@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Transcrever
+Comment=Transcrição
+Exec=/home/netto/ferramentas-para-profissionais-nada-complicadas/interfaces/target/release/transcrever
+Icon=system-run
+StartupNotify=true
+Terminal=false
+Type=Application

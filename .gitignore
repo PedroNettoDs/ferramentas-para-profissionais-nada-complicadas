@@ -1,2 +1,29 @@
 .env/
+.env_thumb/
 __pycache__/
+
+# mídia local de teste e dados recebidos (não versionar)
+videos/
+receptor_saude_kdeconnect/dados_recebidos/
+analise/exemplos_imagem/
+download/*.mp4
+xstinamendez/
+download/.trabalho/
+
+# build do Rust (o cargo gera de novo)
+convert/conversor-rs/target/
+interfaces/target/
+musica/criar-musica-rs/target/
+
+# scripts de terceiros baixados (não são código deste repositório)
+terceiros/
+
+# músicas geradas
+musica/saida/
+
+# saídas do baixar_site.py: site baixado e caso da busca profunda (material de terceiros)
+download/www.google.com/
+ferramenta-de-controle-de-canal/tunegrid.app_canal_200/
+
+# repositório próprio (tem o git dele)
+ferramenta-de-otimizacao-de-versao-de-series-e-filmes/

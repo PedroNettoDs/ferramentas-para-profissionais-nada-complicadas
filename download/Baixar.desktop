@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Baixar
+Comment=Baixar vídeos, perfis do TikTok e sites
+Exec=/home/netto/ferramentas-para-profissionais-nada-complicadas/interfaces/target/release/baixar
+Icon=folder-download
+StartupNotify=true
+Terminal=false
+Type=Application

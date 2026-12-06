@@ -1,0 +1,17 @@
+[Desktop Entry]
+Comment[pt_BR]=
+Comment=
+Exec=/home/netto/ferramentas-para-profissionais-nada-complicadas/musica/criar-musica-rs/target/release/criar-musica
+GenericName[pt_BR]=
+GenericName=
+Icon=system-run
+MimeType=
+Name[pt_BR]=Atalho para aplicativo
+Name=Atalho para aplicativo
+Path=
+StartupNotify=true
+Terminal=false
+TerminalOptions=
+Type=Application
+X-KDE-SubstituteUID=false
+X-KDE-Username=
