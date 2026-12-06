@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Conversor
+Comment=Conversor de mídia
+Exec=/home/netto/ferramentas-para-profissionais-nada-complicadas/convert/conversor-rs/target/release/conversor
+Icon=system-run
+StartupNotify=true
+Terminal=false
+Type=Application

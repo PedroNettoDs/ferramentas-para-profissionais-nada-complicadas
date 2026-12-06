@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Instalar Windows
+Comment=Instalar o Windows numa partição
+Exec=/home/netto/ferramentas-para-profissionais-nada-complicadas/interfaces/target/release/instalar-windows
+Icon=system-run
+StartupNotify=true
+Terminal=false
+Type=Application
