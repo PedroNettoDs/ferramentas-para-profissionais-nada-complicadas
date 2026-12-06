@@ -8,18 +8,22 @@ Uso:
 
 A cada execução o script cria um ambiente .env temporário ao lado dele,
 instala as dependências (yt-dlp, curl_cffi) e apaga o .env no final.
+Com --tor, tudo passa pela rede Tor (rede/tor.py, com o nome resolvido na saída) e o
+download que só o ffmpeg ou o rtmpdump fariam (live, RTMP) é recusado: eles não usam
+o SOCKS e sairiam direto.
 Requer: python3-venv e ffmpeg (para juntar áudio/vídeo).
 """
 import argparse
-import contextlib
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import venv
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rede"))
+from tor import rede_tor  # noqa: E402  (o Tor comum das ferramentas: rede/tor.py)
 
 ENV_DIR = Path(__file__).resolve().parent / ".env"
 DEPENDENCIAS = ["yt-dlp", "curl_cffi<0.17,>=0.10", "yt-dlp-ejs"]  # yt-dlp só suporta curl_cffi 0.5.10 ou 0.10.x-0.16.x
@@ -70,78 +74,7 @@ def executar_em_env_temporario():
 NAVEGADORES_SUPORTADOS = ("chrome", "firefox", "edge", "brave", "opera", "vivaldi", "safari")
 
 
-def perguntar_navegador_cookies():
-    """Pergunta no terminal, por menu numerado, se deve usar cookies de algum navegador."""
-    if not sys.stdin.isatty():
-        return None
-    resp = input("Usar cookies de login do navegador para evitar bloqueio do YouTube? [s/N]: ").strip().lower()
-    if resp not in ("s", "sim", "y", "yes"):
-        return None
-    print("Escolha o navegador:")
-    for i, nav in enumerate(NAVEGADORES_SUPORTADOS, 1):
-        print(f"  {i}) {nav}")
-    escolha = input(f"Número [1-{len(NAVEGADORES_SUPORTADOS)}]: ").strip()
-    if escolha.isdigit() and 1 <= int(escolha) <= len(NAVEGADORES_SUPORTADOS):
-        return NAVEGADORES_SUPORTADOS[int(escolha) - 1]
-    print("Opção inválida, seguindo sem cookies.", file=sys.stderr)
-    return None
-
-
-def perguntar_tor():
-    """Pergunta no terminal se o download deve passar pela rede Tor (anonimizar)."""
-    if not sys.stdin.isatty():
-        return False
-    resp = input("Anonimizar o download via Tor? [s/N]: ").strip().lower()
-    return resp in ("s", "sim", "y", "yes")
-
-
-TOR_SOCKS_PORT = 9050
-
-
-def _porta_em_uso(porta):
-    import socket
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", porta)) == 0
-
-
-@contextlib.contextmanager
-def rede_tor():
-    """Usa um Tor já ativo na porta 9050 (ex.: serviço do sistema) ou sobe um processo
-    próprio, espera o bootstrap e encerra ao sair."""
-    if _porta_em_uso(TOR_SOCKS_PORT):
-        print(f"Tor já ativo na porta {TOR_SOCKS_PORT}, reaproveitando.", file=sys.stderr)
-        yield f"socks5://127.0.0.1:{TOR_SOCKS_PORT}"
-        print("Conexão Tor (do sistema) mantida como estava.", file=sys.stderr)
-        return
-
-    data_dir = tempfile.mkdtemp(prefix="tor_data_")
-    proc = subprocess.Popen(
-        ["tor", "--SocksPort", str(TOR_SOCKS_PORT), "--DataDirectory", data_dir,
-         "--ControlPort", "0", "--Log", "notice stdout"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-    )
-    try:
-        print("Iniciando rede Tor...", file=sys.stderr)
-        for linha in proc.stdout:
-            if "Bootstrapped 100%" in linha:
-                print("Tor conectado.", file=sys.stderr)
-                break
-            if proc.poll() is not None:
-                raise RuntimeError("tor encerrou antes de conectar")
-        else:
-            raise RuntimeError("tor encerrou antes de conectar")
-        yield f"socks5://127.0.0.1:{TOR_SOCKS_PORT}"
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-        shutil.rmtree(data_dir, ignore_errors=True)
-        print("Conexão Tor encerrada.", file=sys.stderr)
-
-
+NAVEGADORES_SUPORTADOS = ("chrome", "firefox", "edge", "brave", "opera", "vivaldi", "safari")
 def main():
     import yt_dlp
     from yt_dlp.networking.impersonate import ImpersonateTarget
@@ -152,6 +85,11 @@ def main():
     p.add_argument("-o", "--output", default=".", help="pasta de destino (padrão: atual)")
     p.add_argument("-q", "--quality", type=int, default=None,
                    help="altura máxima, ex.: 720 (padrão: melhor disponível)")
+    p.add_argument("--cookies", action="store_true",
+                   help="usar cookies de login do navegador (evita bloqueio do YouTube)")
+    p.add_argument("--navegador", choices=NAVEGADORES_SUPORTADOS, default=None,
+                   help="usar os cookies de login deste navegador (com --cookies sozinho: firefox)")
+    p.add_argument("--tor", action="store_true", help="passar o download pela rede Tor")
     args = p.parse_args()
 
     urls = list(args.urls)
@@ -170,8 +108,9 @@ def main():
     if args.quality:
         fmt = f"bv*[height<={args.quality}]+ba/b[height<={args.quality}]/b"
 
-    navegador = perguntar_navegador_cookies()
-    usar_tor = perguntar_tor()
+    # Escolher o navegador já liga os cookies dele; --cookies sozinho usa o firefox
+    navegador = args.navegador or ("firefox" if args.cookies else None)
+    usar_tor = args.tor
 
     def montar_opts(proxy=None):
         return {
@@ -192,7 +131,21 @@ def main():
         }
 
     if usar_tor:
-        with rede_tor() as proxy, yt_dlp.YoutubeDL(montar_opts(proxy)) as ydl:
+        # ffmpeg, rtmpdump e afins não usam o SOCKS do Tor: o download por eles sairia direto, do seu IP.
+        # Pelo Tor, o HLS fica com o downloader do próprio yt-dlp, e o que só eles baixam (live, HLS que o
+        # yt-dlp não entende, RTMP, RTSP) é recusado.
+        from yt_dlp.downloader.external import ExternalFD
+        from yt_dlp.downloader.rtmp import RtmpFD
+        from yt_dlp.downloader.rtsp import RtspFD
+
+        def recusar(self, filename, info_dict):
+            self.report_error(f"pelo Tor, o {type(self).__name__} sairia direto (não usa o SOCKS do Tor): recusado")
+            return False
+
+        for classe in (ExternalFD, RtmpFD, RtspFD):
+            classe.real_download = recusar
+        with rede_tor() as proxy, yt_dlp.YoutubeDL(
+                {**montar_opts(proxy), "external_downloader": {"default": "native"}}) as ydl:
             code = ydl.download(urls)
     else:
         with yt_dlp.YoutubeDL(montar_opts()) as ydl:

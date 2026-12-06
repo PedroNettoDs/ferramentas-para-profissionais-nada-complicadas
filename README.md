@@ -68,8 +68,10 @@ Requer: `ffmpeg`.
 Baixa vídeos com yt-dlp salvando cada um com o título como nome de arquivo.
 Feito para o Pornhub, que exige impersonação de navegador (`curl_cffi`);
 aceita cookies do navegador, limite de resolução e, opcionalmente, roteia
-tudo pela rede Tor (reaproveita um Tor já ativo ou sobe um processo próprio e
-o encerra no final).
+tudo pela rede Tor ([`rede/tor.py`](#redetorpy--o-tor-comum-das-ferramentas)):
+o nome do site é resolvido na saída do Tor e a rota de cada circuito aparece na
+tela. Pelo Tor, o download que só o ffmpeg ou o rtmpdump fariam (live, RTMP) é
+recusado: eles não usam o SOCKS e sairiam direto, do seu IP.
 
 ```bash
 python3 download/baixar_vid.py URL [URL ...]
