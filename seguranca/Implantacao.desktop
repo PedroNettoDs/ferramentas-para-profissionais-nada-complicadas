@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Implantação segura
+Comment=Como implantar um produto sem falha de segurança: CVEs, notícias, guias e relatório da LLM local
+Exec=/home/netto/ferramentas-para-profissionais-nada-complicadas/interfaces/target/release/implantacao
+Icon=security-high
+StartupNotify=true
+Terminal=false
+Type=Application

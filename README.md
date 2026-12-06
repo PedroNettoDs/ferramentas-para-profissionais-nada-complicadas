@@ -21,6 +21,7 @@ youtube/                    Pipeline de pós-produção com IA local: cortes, de
 receptor_saude_kdeconnect/  Recebe e organiza dados de saúde do celular via KDE Connect
 windows/                    Instala o Windows numa partição real por uma VM do virt-manager
 rede/                       Portas abertas, firewall (ufw) e conexões do nmcli, com veredito da LLM local; o Tor comum das ferramentas
+seguranca/                  Como implantar um produto sem falha de segurança: CVEs, notícias, guias e relatório da LLM local
 ```
 
 ## Ferramentas
@@ -437,6 +438,40 @@ o mesmo Tor, com quatro garantias:
 Ficam de fora só os serviços locais (Ollama; o SearXNG, que busca do seu IP) e a
 instalação de dependências (pip, Chromium), que não revelam o alvo. Requer `tor`.
 Só biblioteca padrão.
+
+### `seguranca/implantacao_segura.py` — como implantar um produto sem falha de segurança
+
+Para estudar a implantação de um produto (ex.: `cloudflared`). Junta as CVEs das
+bases oficiais — NVD (pelo CPE do produto e pelo texto), CISA KEV (as exploradas
+de verdade), EPSS (chance de exploração em 30 dias) e OSV.dev (pacote e versão
+corrigida, inclusive os avisos GHSA do GitHub) — e busca no SearXNG local
+vulnerabilidades, ataques e abusos, guias de hardening e o que o produto de
+proteção (`--protecao`, padrão Check Point CloudGuard) diz do produto. Lê as
+páginas achadas, a LLM pequena (`--notas`, padrão `gemma4:e4b`) tira os fatos de
+cada uma e a grande (`--llm`, padrão `gemma4:12b`) escreve o relatório em pontos,
+com a fonte de cada ponto: resumo, vulnerabilidades, ameaças, checklist de
+implantação, o que o produto de proteção cobre e lacunas. Um modelo por vez na GPU.
+
+Em `<destino>/<produto>/` (padrão do destino: `./implantacao-segura`) ficam
+`01_vulnerabilidades.md`, `02_busca.md`, `03_notas.md`, `RELATORIO.md` e `dados/`
+(o bruto e o texto mandado à LLM). Rodar de novo reaproveita as páginas já
+anotadas. Página que barra o pedido comum (403, 406, 429, 503) é pedida de novo
+como um Chrome de verdade, pelo `curl_cffi`, instalado num ambiente temporário só
+quando um site barra e apagado no fim; a que barra até isso (o desafio JavaScript
+do Cloudflare, por exemplo) passa a vez à próxima. Para fora vai só o nome dos
+produtos (às bases e, pelo SearXNG, aos buscadores); as páginas são baixadas do
+seu IP. Com `--tor`, as páginas e as bases passam pela rede Tor e a rota de cada
+circuito aparece na tela: elas veem o IP de saída do Tor, e nem o DNS desses
+pedidos sai da máquina. A busca do SearXNG e a instalação do `curl_cffi` continuam
+saindo do seu IP. Precisa do SearXNG (o do Alfred, em `localhost:8889`, ou
+`SEARXNG_URL`) e do Ollama; com `--tor`, do `tor`. Só biblioteca padrão, mais o
+`curl_cffi` quando um site barra.
+
+```bash
+python3 seguranca/implantacao_segura.py cloudflared
+python3 seguranca/implantacao_segura.py -o ~/Estudos --paginas 40 --protecao "Check Point CloudGuard" nginx
+python3 seguranca/implantacao_segura.py --tor cloudflared
+```
 
 ### `interfaces/` — janelas para as demais ferramentas
 
