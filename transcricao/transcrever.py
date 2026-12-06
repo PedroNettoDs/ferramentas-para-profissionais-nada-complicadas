@@ -27,7 +27,7 @@ import venv
 from pathlib import Path
 
 ENV_DIR = Path(__file__).resolve().parent / ".env"
-DEPENDENCIAS = ["faster-whisper"]
+DEPENDENCIAS = ["faster-whisper", "av<19"]  # av>=19 remove metadata_errors que o faster-whisper 1.2.1 ainda usa
 
 EXTENSOES_VIDEO = {".mp4", ".mkv", ".mov", ".webm", ".avi", ".flv", ".wmv", ".m4v"}
 EXTENSOES_AUDIO = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".wma", ".opus"}
@@ -103,8 +103,8 @@ def main():
                    help="código do idioma, ex.: pt, en (padrão: detectar automaticamente)")
     p.add_argument("--formato", choices=["txt", "srt", "vtt"], default="txt",
                    help="formato da saída (padrão: txt)")
-    p.add_argument("--dispositivo", choices=["cpu", "cuda", "auto"], default="auto",
-                   help="dispositivo de inferência (padrão: auto)")
+    p.add_argument("--dispositivo", choices=["cpu", "cuda", "auto"], default="cpu",
+                   help="dispositivo de inferência (padrão: cpu; auto/cuda exigem as libs CUDA do sistema)")
     args = p.parse_args()
 
     arquivo = Path(args.arquivo).expanduser()

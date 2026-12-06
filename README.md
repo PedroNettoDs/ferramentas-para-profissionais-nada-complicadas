@@ -300,6 +300,31 @@ python3 transcricao/transcrever_videos.py PASTA -m base -l pt
 
 Não cria `.env`. Requer: `openai-whisper` (`pip install openai-whisper`) e `ffmpeg`.
 
+### `transcricao/mapear_historia.py` — mapa da história de uma pasta de transcrições
+
+Lê todas as transcrições (`.txt`) de uma pasta, em ordem de nome, e monta o
+mapa da história que os vídeos contam: resumo, linha do tempo, personagens,
+termos que se repetem, temas e pontas soltas. Usa dois modelos locais do
+Ollama: um leve tira notas das transcrições em lotes e um maior junta as notas
+no mapa. Cada afirmação cita o número do vídeo (`#12`), e o índice no fim do
+mapa diz qual arquivo é cada número. Se houver um `.description` ao lado do
+`.txt`, como grava o `baixar_tiktok.py`, ele entra junto.
+
+```bash
+python3 transcricao/mapear_historia.py PASTA
+python3 transcricao/mapear_historia.py PASTA --saida OUTRA_PASTA
+python3 transcricao/mapear_historia.py PASTA --modelo-notas gemma4:e4b --modelo-sintese gemma4:12b
+```
+
+Grava `mapa-da-historia.md` e as notas de cada lote em `PASTA/mapa-da-historia/`.
+Se as notas somadas não couberem no contexto do modelo do mapa, antes elas são
+condensadas em grupos. Nota já tirada é pulada, então rodar de novo continua de
+onde parou. Não pergunta nada. O mapa sai de um modelo local, que pode ligar
+coisas que os vídeos não ligam: confira pelo número citado.
+
+Só biblioteca padrão. Requer: Ollama rodando local, com os modelos
+`gemma4:12b` e `qwen3.6:35b-a3b` (ou os que você indicar).
+
 ### `youtube/` — pipeline de pós-produção com IA local
 
 Três scripts encadeados que preparam um vídeo bruto para edição no Filmcraft e

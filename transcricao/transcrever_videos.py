@@ -16,16 +16,34 @@ refazer uma transcrição basta apagar o .txt dela.
 
 Diferente dos outros scripts, este não cria .env: usa o openai-whisper do
 próprio sistema, na GPU quando houver.
+
+Antes de transcrever, cada arquivo é fatiado em pedaços de alguns minutos
+(--fatia-minutos, padrão 10) com o ffmpeg; cada pedaço é transcrito e
+descartado da memória antes do próximo, então um vídeo de horas não
+sobrecarrega a GPU/RAM de uma vez só.
+
 Requer: openai-whisper (pip install openai-whisper) e ffmpeg.
 """
 import argparse
 import importlib.util
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 EXTENSOES_VIDEO = {".mp4", ".mkv", ".mov", ".webm", ".avi", ".flv", ".wmv", ".m4v",
                    ".mpg", ".mpeg", ".ts", ".3gp"}
+
+
+def fatiar_audio(arquivo: Path, pasta: Path, fatia_segundos: int) -> list[Path]:
+    """Extrai o áudio de `arquivo` e corta em pedaços de `fatia_segundos` em `pasta`."""
+    padrao = pasta / "fatia_%04d.wav"
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(arquivo),
+           "-vn", "-ac", "1", "-ar", "16000", "-f", "segment",
+           "-segment_time", str(fatia_segundos), "-c:a", "pcm_s16le", str(padrao)]
+    subprocess.run(cmd, check=True)
+    return sorted(pasta.glob("fatia_*.wav"))
 
 
 def reunir_arquivos(caminhos):
@@ -50,6 +68,8 @@ def main():
                    help="modelo whisper: tiny, base, small, medium, large-v3, turbo (padrão: medium)")
     p.add_argument("-l", "--idioma", default=None,
                    help="código do idioma, ex.: pt, en (padrão: detectar automaticamente)")
+    p.add_argument("--fatia-minutos", type=int, default=10,
+                   help="duração de cada pedaço transcrito por vez (padrão: 10, 0 desliga)")
     args = p.parse_args()
 
     if not importlib.util.find_spec("whisper"):
@@ -74,21 +94,45 @@ def main():
     import whisper
 
     print(f"Carregando modelo '{args.modelo}'...")
-    modelo = whisper.load_model(args.modelo)
+    try:
+        modelo = whisper.load_model(args.modelo)
+    except RuntimeError as e:
+        if "CUDA" not in str(e) and "cuda" not in str(e):
+            raise
+        print("GPU sem memória livre (outro processo usando), carregando na CPU...",
+              file=sys.stderr)
+        modelo = whisper.load_model(args.modelo, device="cpu")
+
+    try:
+        import torch
+    except ImportError:
+        torch = None
 
     falhas = []
     for i, a in enumerate(pendentes, start=1):
         print(f"[{i}/{len(pendentes)}] {a.name}")
         try:
-            r = modelo.transcribe(str(a), language=args.idioma, verbose=False)
+            if args.fatia_minutos > 0:
+                with tempfile.TemporaryDirectory(prefix="transcricao-") as tmp:
+                    fatias = fatiar_audio(a, Path(tmp), args.fatia_minutos * 60)
+                    textos = []
+                    for j, fatia in enumerate(fatias, start=1):
+                        print(f"  fatia {j}/{len(fatias)}...")
+                        r = modelo.transcribe(str(fatia), language=args.idioma, verbose=False)
+                        textos += [s["text"].strip() for s in r["segments"]]
+                        if torch is not None and torch.cuda.is_available():
+                            torch.cuda.empty_cache()
+                    texto = "".join(t + "\n" for t in textos)
+            else:
+                r = modelo.transcribe(str(a), language=args.idioma, verbose=False)
+                texto = "".join(s["text"].strip() + "\n" for s in r["segments"])
         except Exception as e:
             print(f"  Falhou (sem áudio ou arquivo corrompido?): "
                   f"{str(e).strip().splitlines()[-1]}", file=sys.stderr)
             falhas.append(a)
             continue
         saida = a.with_suffix(".txt")
-        saida.write_text("".join(s["text"].strip() + "\n" for s in r["segments"]),
-                         encoding="utf-8")
+        saida.write_text(texto, encoding="utf-8")
         print(f"  Transcrição salva em: {saida}")
 
     if falhas:
