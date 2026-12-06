@@ -14,6 +14,7 @@ e o que cada ferramenta pede explicitamente.
 
 ```
 convert/                    Vídeo → GIF, com interface gráfica e por linha de comando
+musica/                     Músicas novas a partir de uma referência (ACE-Step 1.5 local)
 download/                   Download de vídeos pelo título (yt-dlp) e do código-fonte de sites
 transcricao/                Transcrição local de áudio e vídeo (faster-whisper, Whisper)
 youtube/                    Pipeline de pós-produção com IA local: cortes, descrição e thumbnail
@@ -365,6 +366,44 @@ python3 windows/instalar_windows_vm.py --remover    # apaga a VM depois da insta
 
 Requer: virt-manager, virt-install, libvirt, QEMU/KVM, OVMF, swtpm e acl
 (`ntfs-3g` para formatar).
+
+### `musica/criar_musica.py` — música nova a partir de uma referência
+
+Gera músicas novas na mesma pegada de uma referência (áudio ou vídeo) com o
+ACE-Step 1.5 rodando na GPU, sem enviar nada para a internet. Mede duração, BPM
+e tom da referência, sobe a API do ACE-Step na porta 8011 e a derruba no fim.
+A referência é só guia de estilo. Os WAV vão para `musica/saida/<nome>/`, com
+um `.json` que guarda os parâmetros e a semente de cada versão. `refazer` gera
+de novo apenas um trecho de um WAV e salva ao lado, como `-refeito-N.wav`.
+
+```bash
+python3 musica/criar_musica.py REFERENCIA --estilo "pagode, cavaquinho, voz masculina" --letra letra.txt
+python3 musica/criar_musica.py REFERENCIA --estilo "..." --instrumental --versoes 4 --duracao 120
+python3 musica/criar_musica.py refazer musica/saida/x/x-v2.wav --de 30 --ate 45
+```
+
+Outras opções: `--bpm`, `--tom "F# minor"`, `--semente`, `--idioma` (padrão
+`pt`), `--modelo xl`, `-o PASTA` e `--acestep PASTA`. O tom medido é uma
+estimativa: confira e corrija com `--tom` se preciso. Feche o que estiver
+usando a GPU antes de gerar.
+
+Só biblioteca padrão. Requer: GPU NVIDIA (testado numa RTX 3060 de 12 GB),
+`ffmpeg`, `uv` e o ACE-Step 1.5 em `~/dev/ACE-Step-1.5` (ou `ACESTEP_DIR`):
+`git clone https://github.com/ACE-Step/ACE-Step-1.5.git ~/dev/ACE-Step-1.5 && cd ~/dev/ACE-Step-1.5 && uv sync`.
+
+### `musica/criar-musica-rs/` — janela para o `criar_musica.py`
+
+Interface em Rust/egui, no mesmo estilo do `conversor`: menu para gerar música ou
+refazer um trecho, prévia do comando, saída ao vivo e botão de cancelar, que
+libera a GPU. Para criar outra interface assim:
+[`docs/guia-interface-rust.md`](docs/guia-interface-rust.md).
+
+```bash
+cargo build --release --manifest-path musica/criar-musica-rs/Cargo.toml
+./musica/criar-musica-rs/target/release/criar-musica
+```
+
+Requer: Rust (`cargo`) para compilar, mais o que o `criar_musica.py` pede.
 
 ### `rede/portas.py` — portas abertas e conexões de rede
 

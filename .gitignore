@@ -13,6 +13,10 @@ download/.trabalho/
 # build do Rust (o cargo gera de novo)
 convert/conversor-rs/target/
 interfaces/target/
+musica/criar-musica-rs/target/
 
 # scripts de terceiros baixados (não são código deste repositório)
 terceiros/
+
+# músicas geradas
+musica/saida/
