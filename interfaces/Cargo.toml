@@ -1,0 +1,16 @@
+[package]
+name = "interfaces"
+version = "0.1.0"
+edition = "2021"
+
+# cargo baixa e compila estas dependências por conta própria no primeiro
+# `cargo build`/`cargo run`.
+[dependencies]
+eframe = "0.28"
+egui = "0.28"
+rfd = "0.14"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

@@ -14,11 +14,12 @@ e o que cada ferramenta pede explicitamente.
 
 ```
 convert/                    Vídeo → GIF, com interface gráfica e por linha de comando
-download/                   Download de vídeos pelo título (yt-dlp)
+download/                   Download de vídeos pelo título (yt-dlp) e do código-fonte de sites
 transcricao/                Transcrição local de áudio e vídeo (faster-whisper, Whisper)
 youtube/                    Pipeline de pós-produção com IA local: cortes, descrição e thumbnail
 receptor_saude_kdeconnect/  Recebe e organiza dados de saúde do celular via KDE Connect
 windows/                    Instala o Windows numa partição real por uma VM do virt-manager
+rede/                       Portas abertas, firewall (ufw) e conexões do nmcli, com veredito da LLM local; o Tor comum das ferramentas
 ```
 
 ## Ferramentas
@@ -75,6 +76,109 @@ python3 download/baixar_vid.py -f lista.txt   # uma URL por linha
 ```
 
 Requer: `ffmpeg`; `tor` só se escolher usar a rede Tor.
+
+### `download/baixar_site.py` — código-fonte de um site
+
+Salva o HTML de cada página de um site e os arquivos que as páginas usam (CSS,
+JavaScript, imagens, ícones). Antes, segue os redirecionamentos do endereço,
+inclusive os feitos pela própria página (meta refresh, `location.replace`), como
+os de encurtadores (`t.co`, `bit.ly`): baixa o site do fim da cadeia. Depois soma
+as páginas do `sitemap.xml` e segue os links internos até não achar página nova
+ou chegar ao `--limite`. O `robots.txt` só vale com `--respeitar-robots`.
+Certificado inválido não para o download: avisa e segue sem verificar.
+Site que barra o pedido comum (403, 406, 429, 503; muitos CDNs barram quem diz ser
+navegador mas não tem a impressão digital TLS de um) passa a ser pedido como um
+Chrome de verdade, pelo `curl_cffi`, o motor de download do
+[Scrapling](https://github.com/D4Vinci/Scrapling). Ele é instalado num ambiente
+temporário só quando um site barra, e some no fim.
+Com `--navegador` (ou quando o site barra até o `curl_cffi`, como no desafio do
+Cloudflare), cada página abre num Chromium de verdade pelo Scrapling: o
+JavaScript roda, o HTML salvo é o já montado e o desafio do Cloudflare é
+resolvido. O Scrapling vai para o ambiente temporário; o Chromium (uns 700 MB)
+fica em `~/.cache/ms-playwright`, baixado só na primeira vez (para tirar:
+`rm -rf ~/.cache/ms-playwright`). Pelo Tor, o Chromium também passa por ele e o
+WebRTC fica bloqueado, para não vazar o seu IP.
+Ctrl+C (ou Cancelar na janela) durante o download para e fica com o que veio.
+Com `--tor`, todo pedido ao site (e a resolução do nome dele) passa pela rede Tor
+e a rota de cada circuito aparece na tela, salto a salto: o site vê o IP de saída
+do Tor, não o seu. Muitos sites bloqueiam ou pedem captcha a quem vem do Tor.
+
+```bash
+python3 download/baixar_site.py https://www.exemplo.com/
+python3 download/baixar_site.py -o pasta_destino --limite 50 https://www.exemplo.com/
+python3 download/baixar_site.py --profunda -o ~/Casos/caso1 https://t.co/abc123
+python3 download/baixar_site.py --explorar -o ~/Backup/blog https://meublog.blogspot.com/
+```
+
+**Explorar** (`--explorar`, ou a marca na janela `baixar`): para site que só mostra
+tudo rolando ou clicando. Liga o Chromium sozinho, como o `--navegador`. Em cada
+página, rola até três medidas seguidas não trazerem nada novo e clica em
+"próxima" e "carregar mais". Só clica em controle sem endereço próprio (botão ou
+link sem `href`, com `#` ou `javascript:`), visível, fora de formulário e sem
+palavra proibida (sair, excluir, comprar, enviar, entrar e outras). Link com
+endereço não é clicado: entra na fila de páginas. Quando um clique troca o
+conteúdo em vez de somar, cada estado vira `paginas/<nome>__parte-N.html`.
+Link e imagem que a página mostrou e depois tirou (lista que recicla os itens da
+tela) também entram na fila.
+Tetos por página: 300 rolagens seguidas (a conta volta a zero a cada clique que
+traz conteúdo), 200 cliques e 15 minutos; ao bater num, avisa e fica com o que
+veio. Relógio e contagem regressiva na página não contam como conteúdo novo.
+Rolagem dentro de uma caixa com barra própria não é coberta:
+só a janela rola.
+Na dúvida (nenhuma regra casa, ou mais de uma), a lista de controles vai para a
+IA local: só o Ollama desta máquina (`localhost:11434`, modelo do `--llm`, padrão
+`gemma4:12b`), nunca pelo Tor. Ela só aponta um controle da lista já filtrada, ou
+"nenhum". Sem Ollama ou sem o modelo, avisa o que fazer e segue só com as regras.
+Modelo de nuvem do Ollama (nome terminado em `cloud`) é recusado: a lista sairia
+da máquina.
+No fim, o modelo é descarregado da memória, a não ser que já estivesse lá antes
+(outro programa seu o usa).
+Privacidade (vale com e sem `--explorar`): só pede endereço público. O que uma
+página ou um redirecionamento manda para `localhost`, IP local ou de rede interna
+é recusado e anotado. Exceção: o endereço digitado, se já é local (cópia de um
+site desta máquina), aceito só naquele host e porta, com aviso. Com `--tor`, o
+Chromium também passa pelo Tor e não resolve nome nesta máquina. Quando sobe, o
+Chromium faz por conta própria 4 pedidos ao Google (hora, contas, componentes e
+pesquisa): não citam o site baixado e, com `--tor`, vão pelo Tor.
+Diagramas do mecanismo: [download/docs/explorar.md](download/docs/explorar.md).
+Requer o mesmo do `--navegador` (`python3-venv`, Chromium de uns 700 MB na
+primeira vez); o Ollama com o modelo é opcional.
+
+**Antes de confiar no backup:**
+- A cópia traz o que o site entrega ao navegador (HTML, CSS, JavaScript,
+  imagens). Não traz o código que roda no servidor nem o banco de dados.
+- O HTML salvo do blogspot não é reimportado pelo Blogger. O backup em XML do
+  próprio Blogger é. Vale ter os dois.
+
+**Busca profunda** (`--profunda`, ou a marca na janela `baixar`): além de baixar,
+investiga o endereço e escreve um relatório por coleta em `<destino>/<link>/`
+(ex.: `caso1/t.co_abc123/`). O `CHECKLIST.md` marca cada coleta como feita ou
+falha: redirecionamentos (cada salto, IP, cookies, parâmetros do link), DNS,
+domínio (dono, registrador, datas, por RDAP ou WHOIS), hospedagem (rede, ASN,
+provedor, país, se há CDN na frente), certificado TLS, download, tráfego (todos
+os pedidos e respostas: hosts, status, servidores, cookies, cabeçalhos de
+segurança e, no Chromium, tudo o que a página carregou sozinha, com os hosts de
+fora e os envios; bruto em `dados/trafego.jsonl`) e conteúdo (formulários que pedem
+senha ou cartão, contatos, CNPJ, PIX, redes sociais, IDs de rastreamento,
+domínios de fora, JavaScript ofuscado ou que manda dados para Telegram/Discord).
+No fim, a LLM local (`--llm`, padrão `gemma4:12b`, pelo Ollama) lê tudo e escreve
+o `RELATORIO_LLM.md` com sinais de alerta, de legitimidade e um veredito; o texto
+mandado a ela fica em `dados/prompt_llm.txt`, para colar em outra LLM se quiser.
+Consulta rdap.org, WHOIS, whois.cymru.com, ip-api.com e o DNS. Com `--tor`, tudo
+isso também passa pelo Tor e o DNS vira DNS sobre HTTPS (Cloudflare) pelo Tor; o
+serviço que recusar a saída do Tor fica anotado como falha, sem tentar direto.
+Sem `--tor`, eles e o site investigado veem o seu IP, e o DNS vai pelo seu
+resolvedor. Requer `openssl` e, sem `--tor`, `dig`; `tor` só com `--tor`;
+`python3-venv` só quando um site barra.
+
+Na pasta de destino (padrão: `./<domínio>/`) ficam `paginas/` (o HTML byte a
+byte como o servidor mandou), `arquivos/` (o resto, separado por domínio) e
+`indice.tsv` (qual arquivo veio de qual endereço). O HTML é o que o servidor
+entrega, antes de o JavaScript rodar (com `--navegador` ou `--explorar`, o já
+montado): sem ele, conteúdo montado só no navegador não aparece. Rodar de novo
+baixa tudo outra vez e sobrescreve.
+
+Só biblioteca padrão.
 
 ### `transcricao/transcrever.py` — transcrição local
 
@@ -173,6 +277,63 @@ python3 windows/instalar_windows_vm.py --remover    # apaga a VM depois da insta
 
 Requer: virt-manager, virt-install, libvirt, QEMU/KVM, OVMF, swtpm e acl
 (`ntfs-3g` para formatar).
+
+### `rede/portas.py` — portas abertas e conexões de rede
+
+Lista as portas TCP/UDP escutando com o processo dono (`ss`), bloqueia ou libera
+portas no `ufw`, encerra o processo de uma porta e lista, liga, desliga ou apaga
+conexões do NetworkManager (`nmcli`). Com `--llm MODELO`, o Ollama local diz o
+que cada linha provavelmente é e se merece atenção. Só biblioteca padrão.
+
+```bash
+python3 rede/portas.py portas --sudo --llm gemma4:12b
+python3 rede/portas.py firewall bloquear 8080 --proto tcp
+python3 rede/portas.py conexao desligar "Conexão cabeada 1"
+```
+
+### `rede/tor.py` — o Tor comum das ferramentas
+
+O Baixar vídeo, o Baixar site (com a busca profunda) e a Implantação segura usam
+o mesmo Tor, com quatro garantias:
+
+1. Tudo o que a ferramenta pede para fora (sites, bases, APIs, WHOIS, DNS) sai
+   pelo Tor: quem recebe vê o IP de saída do Tor.
+2. O nome é resolvido na saída do Tor (SOCKS5 com o nome, `socks5h://`, DNS sobre
+   HTTPS pelo Tor): nem a consulta DNS sai da máquina.
+3. Usa o Tor do sistema na 9050 (com a porta de controle 9051) ou sobe um
+   próprio, que fecha no fim e no cancelamento; a rota de cada circuito aparece
+   na tela, com o IP de entrada e o de saída.
+4. Nada sai por fora do Tor: só HTTP e HTTPS (um redirecionamento para `ftp://`
+   não sai direto), e programa que não usa o SOCKS (ffmpeg, rtmpdump) fica
+   proibido.
+
+Ficam de fora só os serviços locais (Ollama; o SearXNG, que busca do seu IP) e a
+instalação de dependências (pip, Chromium), que não revelam o alvo. Requer `tor`.
+Só biblioteca padrão.
+
+### `interfaces/` — janelas para as demais ferramentas
+
+Uma janela por pasta, em Rust/egui, no mesmo estilo do `conversor`: menu com as
+ferramentas, formulário, prévia do comando, console e linha **Responder** para
+as perguntas dos scripts. Os scripts rodam a partir da sua pasta pessoal.
+
+| Comando | Pasta |
+|---------|-------|
+| `analisar` | `analise/` |
+| `baixar` | `download/` |
+| `transcrever` | `transcricao/` |
+| `youtube-ia` | `youtube/` |
+| `saude` | `receptor_saude_kdeconnect/` |
+| `instalar-windows` | `windows/` |
+| `utilitarios` | `utilitarios/` |
+| `portas` | `rede/` |
+| `implantacao` | `seguranca/` |
+| `conversor` | `convert/` (janela própria) |
+| `criar-musica` | `musica/` (janela própria) |
+
+```bash
+cargo build --release --manifest-path interfaces/Cargo.toml
+```
 
 ## Como os scripts lidam com dependências
 

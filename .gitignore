@@ -7,9 +7,11 @@ videos/
 receptor_saude_kdeconnect/dados_recebidos/
 download/*.mp4
 xstinamendez/
+download/.trabalho/
 
 # build do Rust (o cargo gera de novo)
 convert/conversor-rs/target/
+interfaces/target/
 
 # scripts de terceiros baixados (não são código deste repositório)
 terceiros/
