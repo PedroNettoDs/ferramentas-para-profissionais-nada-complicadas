@@ -20,3 +20,10 @@ terceiros/
 
 # músicas geradas
 musica/saida/
+
+# saídas do baixar_site.py: site baixado e caso da busca profunda (material de terceiros)
+download/www.google.com/
+ferramenta-de-controle-de-canal/tunegrid.app_canal_200/
+
+# repositório próprio (tem o git dele)
+ferramenta-de-otimizacao-de-versao-de-series-e-filmes/
